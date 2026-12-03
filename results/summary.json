@@ -1,0 +1,144 @@
+{
+  "hsms2850_fit": {
+    "R_min_ohm": 1081.3991723918095,
+    "R_max_ohm": 1809.8572733283586,
+    "P_R0_dbm": -13.098114297823459,
+    "S_R_db": 7.40021697185963,
+    "r2_R": 0.9982474467134067,
+    "C_min_pf": 0.15686432667144815,
+    "C_max_pf": 0.3505294569622861,
+    "P_C0_dbm": -8.595383367275934,
+    "S_C_db": 7.123634754541715,
+    "r2_C": 0.9997353335251004,
+    "eta_max": 0.8364046032599779,
+    "P_E0_dbm": -11.78647485745673,
+    "S_E_db": 6.442316079453508,
+    "r2_eta": 0.9994219488439647
+  },
+  "ngspice_15pt_validation": {
+    "pce_r2": 0.9921033748551176,
+    "pce_mae_pp": 0.6729207910721651
+  },
+  "probe_caps_pf": [
+    0.8458064516129031,
+    0.9748387096774194,
+    1.2070967741935483
+  ],
+  "static_cap_pf": 0.8974193548387096,
+  "compiled_m0plus": {
+    "q15_dt": {
+      "obj_flash_bytes": 432,
+      "obj_static_ram_bytes": 0,
+      "linked_flash_bytes": 486,
+      "min_cycles": 50,
+      "max_cycles": 68,
+      "n_insns": 166,
+      "has_softfloat_calls": true,
+      "n_fdiv_calls": 0,
+      "n_bl_calls": 14
+    },
+    "float_dt": {
+      "obj_flash_bytes": 668,
+      "obj_static_ram_bytes": 0,
+      "linked_flash_bytes": 3810,
+      "min_cycles": 102,
+      "max_cycles": 129,
+      "n_insns": 235,
+      "has_softfloat_calls": true,
+      "n_fdiv_calls": 0,
+      "n_bl_calls": 1,
+      "est_max_cycles_with_libgcc": 174
+    },
+    "q15_lut": {
+      "obj_flash_bytes": 1636,
+      "obj_static_ram_bytes": 0,
+      "linked_flash_bytes": 1690,
+      "min_cycles": 162,
+      "max_cycles": 190,
+      "n_insns": 138,
+      "has_softfloat_calls": true,
+      "n_fdiv_calls": 0,
+      "n_bl_calls": 5
+    },
+    "q15_host_bitexact_pct": 99.9
+  },
+  "dt_3probe_r2": 0.9341054720292427,
+  "dt_3probe_mae_pf": 0.010343225806451611,
+  "dt_3probe_p95_regret_pct": 6.592932013623541,
+  "coupler_r2": 0.3024372458914235,
+  "po1_r2": 0.7236848827311613,
+  "po4_r2": 0.8149571502701901,
+  "energies_nj": {
+    "q15_dt": 34.81,
+    "float_dt": 293.63,
+    "q15_lut": 47.42,
+    "po_1sample": 40.2306,
+    "po_4avg": 87.083,
+    "sweep_32": 241.796
+  },
+  "energy_ratios": {
+    "po1_vs_dt": 1.16,
+    "po4_vs_dt": 2.5,
+    "sweep_vs_dt": 6.95,
+    "float_dt_vs_dt": 8.44
+  },
+  "median_break_even_ms": 106.49,
+  "orig_q15_dt_energy_nj": 36.344,
+  "orig_median_break_even_ms": 111.19247444496328,
+  "armv6m_emulation": {
+    "emulator": "Unicorn ARMv6-M Thumb-1 + Capstone (ARM DDI 0484C Table 3-1, single-cycle MULS, 0-WS Flash)",
+    "compiler": "arm-none-eabi-gcc 13.2.1 (-mcpu=cortex-m0plus -mthumb -Os -Wl,--gc-sections)",
+    "n_test_vectors": 1000,
+    "q15_vs_float_armv6m_bitexact_pct": 99.9,
+    "q15_dt": {
+      "function": "tinyml_predict_state_q15",
+      "obj_flash_bytes": 432,
+      "linked_flash_bytes": 486,
+      "static_sram_bytes": 0,
+      "peak_stack_bytes": 20,
+      "min_insns": 28,
+      "mean_insns": 35.77,
+      "max_insns": 42,
+      "min_cycles": 43,
+      "mean_cycles": 53.772,
+      "p95_cycles": 61.0,
+      "max_cycles": 62,
+      "unique_insns_executed": 165,
+      "armv6m_vs_host_match_pct": 100.0
+    },
+    "float_dt": {
+      "function": "tinyml_predict_state_float",
+      "obj_flash_bytes": 668,
+      "linked_flash_bytes": 3810,
+      "static_sram_bytes": 0,
+      "peak_stack_bytes": 72,
+      "min_insns": 1197,
+      "mean_insns": 1868.908,
+      "max_insns": 2264,
+      "min_cycles": 1640,
+      "mean_cycles": 2450.272,
+      "p95_cycles": 2903.0,
+      "max_cycles": 2927,
+      "unique_insns_executed": 710,
+      "armv6m_vs_host_match_pct": 100.0
+    },
+    "q15_lut": {
+      "function": "lut_predict_state_q15",
+      "obj_flash_bytes": 1636,
+      "linked_flash_bytes": 1690,
+      "static_sram_bytes": 0,
+      "peak_stack_bytes": 32,
+      "min_insns": 106,
+      "mean_insns": 121.428,
+      "max_insns": 138,
+      "min_cycles": 160,
+      "mean_cycles": 170.529,
+      "p95_cycles": 179.0,
+      "max_cycles": 179,
+      "unique_insns_executed": 138,
+      "armv6m_vs_host_match_pct": 100.0
+    },
+    "speedup_mean_vs_float": 45.56780480547497,
+    "speedup_max_vs_float": 47.20967741935484
+  }
+}
