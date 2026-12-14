@@ -1,0 +1,217 @@
+\documentclass[conference]{IEEEtran}
+
+\usepackage[T1]{fontenc}
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{url}
+\usepackage{cite}
+\usepackage{microtype}
+
+\newsavebox{\tblbox}
+\setlength{\textfloatsep}{4.6pt plus 1pt minus 1.5pt}
+\setlength{\floatsep}{3.8pt plus 1pt minus 1.5pt}
+\setlength{\abovecaptionskip}{2pt}
+\setlength{\belowcaptionskip}{0pt}
+\AtBeginDocument{\setlength{\abovedisplayskip}{2.8pt plus 1pt minus 1pt}\setlength{\belowdisplayskip}{2.8pt plus 1pt minus 1pt}}
+
+\newtheorem{theorem}{Theorem}
+
+\title{TinyML-Driven Adaptive Impedance Matching for 2.45-GHz RF Energy
+Harvesting: Observability Analysis, SPICE Verification, and Division-Free
+Cortex-M0+ Profiling}
+
+\author{
+\IEEEauthorblockN{Aadi Narayanan K}
+\IEEEauthorblockA{
+Department of Electronics and Communication Engineering, Government Engineering College (GEC) Thrissur, Kerala, India\\
+Open-Source Artifact: \url{https://github.com/AadiNK55/tinyml-aimn-245ghz}
+}
+}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Environmental dielectric loading shifts the source impedance of an RF
+energy-harvesting antenna and collapses the Power Conversion Efficiency (PCE)
+of nonlinear Schottky rectifiers. Using standard Kurokawa power waves, we
+prove analytically that single-state passive sensing---including $50\,\Omega$
+directional couplers---cannot uniquely identify receiver-side source detuning
+when incident RF power is unknown ($R^2 = 0.315$, $41.91\%$ P95
+regret). To restore observability while eliminating RF coupler insertion
+loss, we derive a coupler-free 3-state normalized-ratio probing scheme across
+varactor states $\{0.85, 0.97, 1.21\}\,\mathrm{pF}$ and prove
+invertibility via its exact Jacobian ($\min|\det J_{\mathbf{g}}| = 3.0 \times 10^{-8}$,
+median $\kappa_2 = 1.9$). Calibrated against an 18-point
+\texttt{ngspice} sweep of a Broadcom HSMS-2850 doubler and verified on 15
+full detuned SPICE circuits (PCE MAE $= 0.67$~pp), a depth-5 Decision
+Tree evaluated via leak-free nested 5-fold \texttt{GroupKFold} across 5,000
+detuned states achieves $R^2 = 0.928 \pm 0.002$ and
+$6.01\%$ P95 regret. Reformulated via UB-free Q15 integer
+cross-multiplication, compiled for ARM Cortex-M0+ (\texttt{gcc~13.2.1
+-Os}) to $432\,\mathrm{B}$ Flash ($486\,\mathrm{B}$ linked,
+$32\,\mathrm{B}$ peak stack), and emulated in Unicorn across 1,000
+unseen vectors, it executes in $58\text{--}79$ cycles (mean
+$67.7$; $42.1\times$ fewer emulated cycles than soft-float
+C99) with an estimated tuning-event energy of $36.3\,\mathrm{nJ}$
+($2.4\times$ lower than 4-avg Perturb and Observe).
+\end{abstract}
+
+\begin{IEEEkeywords}
+Edge AI, RF energy harvesting, adaptive impedance matching, observability,
+TinyML, HSMS-2850, ARM Cortex-M0+.
+\end{IEEEkeywords}
+
+\section{Introduction and Physical Observability Gap}
+
+Batteryless RF energy-harvesting (RFEH) sensors operate in the microwatt
+regime, where dielectric loading shifts antenna impedance $Z_s = R_s + jX_s$
+across $30\,\mathrm{dB}$ power swings \cite{visser2013,hemour2014}.
+Conventional adaptive tuners insert lossy directional couplers
+\cite{huang2020} or run multi-step Perturb and Observe (P\&O) loops that
+drain scarce energy, while neural-network tuners \cite{cheng2025,hasan2023}
+exceed microwatt ARM Cortex-M0+ limits. Unlike transmitter tuners, a
+receiving harvester sees the detuned antenna as the \emph{source}:
+
+\begin{theorem}[Single-State Source Unobservability]
+At $f_0 = 2.45\,\mathrm{GHz}$ using RMS phasors ($V_{\mathrm{in}} = Z_{\mathrm{in}} I$),
+standard Kurokawa power waves \cite{kurokawa1965} for complex $Z_{\mathrm{ref}}$
+are $a_1 = (V_{\mathrm{in}} + Z_{\mathrm{ref}} I)/(2\sqrt{\Re\{Z_{\mathrm{ref}}\}})$
+and $b_1 = (V_{\mathrm{in}} - Z_{\mathrm{ref}}^* I)/(2\sqrt{\Re\{Z_{\mathrm{ref}}\}})$.
+At fixed $C_k$ with a $50\,\Omega$ coupler ($Z_{\mathrm{ref}} = Z_0$), every
+passive magnitude ($|a_1|^2, |b_1|^2, V_{\mathrm{DC}}$) depends on
+$(R_s, X_s, P_{\mathrm{av}})$ solely via $|I|^2 = 4 R_s P_{\mathrm{av}}/|Z_s + Z_{\mathrm{in}}|^2$,
+and $b_1/a_1 = \Gamma_{\mathrm{in},50}$ is blind to $Z_s$. For any passive
+$Z'_s \neq Z_s$, setting $P'_{\mathrm{av}} = P_{\mathrm{av}}(R_s/R'_s)|Z'_s+Z_{\mathrm{in}}|^2/|Z_s+Z_{\mathrm{in}}|^2$
+preserves $|I|$ identically, so $C^\star$ is unobservable from one state.
+\end{theorem}
+
+\section{Coupler-Free 3-Probe Architecture \& SPICE Model}
+
+Sampling $V_{\mathrm{DC}}$ across three probe states
+$\{0.85, 0.97, 1.21\}\,\mathrm{pF}$ via a diode-isolated sense node
+($D_{\mathrm{iso}}$ blocking reverse discharge from $C_{\mathrm{store}}$;
+Fig.~\ref{fig:ea_arch}) cancels $4 R_s P_{\mathrm{av}}$ in two normalized
+voltage ratios $g_1, g_2$. Its closed-form Jacobian satisfies
+$\det J_{\mathbf{g}} \neq 0$ whenever $-Z_s$ lies outside the probe
+circumcircle $\mathcal{K}_{123}$; across $[10, 100]\times[-50, +50]\,\Omega$
+and $[-30, 0]\,\mathrm{dBm}$, $\min(c_R-\rho) = -1.76\,\Omega > -10\,\Omega$,
+$\min|\det J_{\mathbf{g}}| = 3.0 \times 10^{-8}$, and median $\kappa_2 = 1.9$,
+establishing global injectivity via circle inversion.
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=1.00\columnwidth]{../figures/fig1_architecture.pdf}
+    \caption{Coupler-free 3-probe TinyML AIMN schematic showing LC-tank
+    matcher, HSMS-2850 doubler, isolation diode $D_{\mathrm{iso}}$,
+    $C_{\mathrm{sense}}$, ADC sense tap, and Q15 Cortex-M0+ control loop.}
+    \label{fig:ea_arch}
+\end{figure}
+
+At $2.45\,\mathrm{GHz}$, a 1-DOF LC-tank L-section ($L_s = 12.0\,\mathrm{nH}$,
+$L_p = 4.7\,\mathrm{nH}$, $Q=45$, 32-state varactor $C_{\mathrm{var}} \in [0.82, 1.62]\,\mathrm{pF}$,
+$Q_v=55$) drives a Broadcom HSMS-2850 doubler (AV02-1377EN, $R_L = 10\,\mathrm{k}\Omega$,
+capping $V_{\mathrm{DC,max}} = 1.94\,\mathrm{V}$ and $V_{\mathrm{rev,pk}} = 2.65\,\mathrm{V} < B_V = 3.8\,\mathrm{V}$).
+Logistic fits from an 18-point \texttt{ngspice} sweep ($R^2 > 0.998$) match
+15 full detuned transient SPICE circuits to PCE $R^2 = 0.9921$, MAE $= 0.67$~pp.
+We evaluate 5,000 detuned conditions (250 hardware tolerance groups, 12-bit
+noisy ADC) using strictly \emph{nested 5-fold \texttt{GroupKFold}} (inner
+4-fold probe selection per outer fold, zero leakage).
+
+\section{UB-Free, Division-Free Q15 Cortex-M0+ Firmware}
+
+Because ARMv6-M lacks hardware divide (\texttt{SDIV}/\texttt{UDIV}), every
+depth-5 ratio split $g_m \le \tau$ on 12-bit codes $(a_1, a_2, a_3)$ uses
+nearest-integer Q15 cross-multiplication:
+$32768(a_k - a_j) \le \operatorname{round}(2^{15}\tau)(a_j + a_k + 1)$,
+avoiding ISO~C99 negative left-shift UB while compiling to single-cycle
+\texttt{lsls}/\texttt{muls} with $8\times$ 32-bit overflow headroom. Compiled
+with \texttt{arm-none-eabi-gcc~13.2.1 -Os}, Q15 DT occupies
+$432\,\mathrm{B}$ object / $486\,\mathrm{B}$ linked Flash
+($7.8\times$ smaller than soft-float DT) and runs in
+$58\text{--}79$ cycles (mean $67.7$,
+$32\,\mathrm{B}$ peak stack, $0\,\mathrm{B}$ static RAM) under
+Unicorn ARMv6-M ELF emulation across 1,000 unseen vectors---$42.1\times$
+fewer emulated execution cycles than soft-float \texttt{libgcc} (mean
+$2,853.5$ cycles), with $100\%$ binary match vs.\ host C99 and
+$100.0\%$ agreement vs.\ float.
+
+\section{Nested Benchmark Results and Hardware Roadmap}
+
+Table~\ref{tab:ea_bench} and Fig.~\ref{fig:ea_thm1} confirm Theorem~1:
+single-state coupler sensing collapses to $R^2 = 0.315$ ($41.91\%$
+P95 regret; residual $R^2$ is statistical $P_{\mathrm{av}}$ correlation, not
+$Z_s$ observability), whereas nested 3-probe Q15 DT reaches $R^2 = 0.928$
+and $6.01\%$ regret using $3.8\times$ less compiled Flash
+than Q15 4D LUT.
+
+\begin{table}[t]
+\caption{Nested 5-Fold CV Benchmark \& Emulated Cortex-M0+ Profile}
+\label{tab:ea_bench}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2.8pt}
+\sbox{\tblbox}{%
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Method & $R^2$ & P95 Reg. & Flash & Avg.\ Cyc & Energy \\
+\midrule
+\textbf{Q15 DT (Proposed)} & \textbf{0.928} & \textbf{6.01\%} & \textbf{432 B} & \textbf{67.7} & \textbf{36.3 nJ} \\
+Q15 4D LUT (3-Probe) & 0.904 & 7.79\% & 1,636 B & 170.5 & 47.4 nJ \\
+P\&O (1-Smp, $h = 2$~LSB) & 0.716 & 22.73\% & 180 B & 109 & 40.2 nJ \\
+P\&O (4-Avg, $h = 2$~LSB) & 0.813 & 18.26\% & 180 B & 309 & 87.1 nJ \\
+Single-State Coupler & 0.315 & 41.91\% & 963 B & 100 & --- \\
+\bottomrule
+\end{tabular}%
+}%
+\ifdim\wd\tblbox>\columnwidth\resizebox{\columnwidth}{!}{\usebox{\tblbox}}\else\usebox{\tblbox}\fi
+\end{table}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=0.94\columnwidth]{../figures/fig4_theorem1_regret.pdf}
+    \caption{Nested OOF Theorem~1 verification (5,000 samples): (a)~coupler
+    collapse, (b)~3-probe Q15 DT recovery, and (c)~DC-power regret CDF.}
+    \label{fig:ea_thm1}
+\end{figure}
+
+Over $N = 5{,}000$ nested OOF conditions, Q15 DT strictly improves DC power
+over static $50\,\Omega$ in $79.5\%$ of cases (ties $15.3\%$,
+degrades $5.2\%$), raising median PCE from $7.98\%$ to
+$9.61\%$ (optimum: $9.70\%$) and positive $\mathrm{RL}_p$
+from $8.25\,\mathrm{dB}$ to $12.62\,\mathrm{dB}$. Under
+severe detuning ($25 - j40\,\Omega$, $-10\,\mathrm{dBm}$), $\mathrm{RL}_p$
+rises from $3.5$ to $14.5\,\mathrm{dB}$ and PCE recovers
+from $8.5\%$ to $16.7\%$ (\texttt{ngspice}: $17.5\%$).
+Estimated tuning-event energy ($29.0\,\mathrm{nJ}$ peripherals $+$
+$7.3\,\mathrm{nJ}$ compute) is $36.3\,\mathrm{nJ}$---$2.4\times$
+lower than 4-avg P\&O, $6.7\times$ lower than a 32-state sweep, and
+$9.3\times$ lower than soft-float DT ($337.2\,\mathrm{nJ}$),
+with $108.3\,\mathrm{ms}$ median break-even (Fig.~\ref{fig:ea_energy}).
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=0.92\columnwidth]{../figures/fig8_energy_breakeven.pdf}
+    \caption{(a)~Estimated itemized tuning-event energy and (b)~Unicorn
+    ARMv6-M dynamic cycle distributions ($42.1\times$ fewer cycles).}
+    \label{fig:ea_energy}
+\end{figure}
+
+\emph{Scope \& Acknowledgment:} Results are SPICE-calibrated simulations and
+Unicorn ARMv6-M binary emulation; PCB fabrication and live MCU profiling are
+ongoing. Generative AI assisted with scripting, formatting, and editing; all
+models, runs, and conclusions were verified by the author.
+
+\providecommand{\IEEEbibitemsep}{0pt plus 0.3pt}
+\renewcommand{\IEEEbibitemsep}{0pt plus 0.15pt}
+\begin{thebibliography}{6}
+\bibitem{visser2013} H. J. Visser and R. J. M. Vullers, ``RF energy harvesting and transport for wireless sensor network applications: Principles and requirements,'' \emph{Proc. IEEE}, vol. 101, no. 6, pp. 1410--1423, Jun. 2013.
+\bibitem{hemour2014} S. Hemour and K. Wu, ``Radio-frequency rectifier for electromagnetic energy harvesting: Development path and future outlook,'' \emph{Proc. IEEE}, vol. 102, no. 11, pp. 1667--1691, Nov. 2014.
+\bibitem{huang2020} Z. Huang, L. Wang, Y. Zhang, and R. Liu, ``Design of WPT RF power supply based on dual directional coupler and capacitor array impedance matching network,'' \emph{IEEE Access}, vol. 8, pp. 68209--68218, 2020.
+\bibitem{cheng2025} W. Cheng, L. Chen, and W. Wang, ``A time--frequency domain adaptive impedance matching approach based on deep neural network,'' \emph{IEEE Antennas Wireless Propag. Lett.}, vol. 24, no. 1, pp. 202--206, Jan. 2025.
+\bibitem{hasan2023} M. M. Hasan and M. Cheffena, ``Adaptive antenna impedance matching using low-complexity shallow learning model,'' \emph{IEEE Access}, vol. 11, pp. 74101--74111, 2023.
+\bibitem{kurokawa1965} K. Kurokawa, ``Power waves and the scattering matrix,'' \emph{IEEE Trans. Microw. Theory Techn.}, vol. 13, no. 2, pp. 194--202, Mar. 1965.
+\end{thebibliography}
+
+\end{document}

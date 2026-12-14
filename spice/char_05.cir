@@ -1,4 +1,4 @@
-* Broadcom HSMS-2850 Greinacher Voltage Doubler Characterization
+* Broadcom HSMS-2850 Greinacher Doubler (AV02-1377EN)
 .model HSMS2850 D(IS=3e-6 N=1.06 RS=25 CJO=0.18e-12 VJ=0.35 M=0.5 BV=3.8 IBV=3e-4 EG=0.69 XTI=2)
 Vin in 0 SIN(0 0.127866 2.45e9)
 C1 in n1 10p
@@ -10,7 +10,7 @@ RL out 0 10000.0
 .control
 set wr_singlescale
 tran 25p 8.000000000000e-07 7.967346938776e-07 25p
-wrdata adaptive_rf_project_v3/spice/char_05.txt v(in) i(vin) v(out)
+wrdata /content/adaptive_rf_v4/spice/char_05.txt v(in) i(vin) v(out) v(n1)
 quit
 .endc
 .end
